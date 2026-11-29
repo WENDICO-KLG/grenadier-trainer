@@ -2,7 +2,7 @@
 
 import { Moon, Pause, Play, Satellite } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { memo, useCallback, useState } from "react";
 import { PocketMode } from "@/components/pocket-mode";
 import { primeSpeech } from "@/lib/speech";
 import { formatTime, getExercise, gradeColor, gradeFor } from "@/lib/exercises";
@@ -15,7 +15,7 @@ const RouteMap = dynamic(() => import("@/components/route-map").then((m) => m.Ro
 });
 
 /** Laufansicht für den 5-km-Marsch mit GPS: Karte, automatische Distanz, Splits, Prognose. */
-export function GpsMarchView({
+export const GpsMarchView = memo(function GpsMarchView({
   elapsed,
   paused,
   track,
@@ -38,6 +38,7 @@ export function GpsMarchView({
 }) {
   const ex = getExercise("marsch")!;
   const [pocket, setPocket] = useState(false);
+  const unlock = useCallback(() => setPocket(false), [setPocket]);
   const km = track.distance / 1000;
   const remaining = TARGET_DISTANCE - track.distance;
   const avgPace = track.distance >= 100 ? (elapsed / track.distance) * 1000 : null;
@@ -134,12 +135,12 @@ export function GpsMarchView({
           distanceKm={km}
           elapsed={elapsed}
           gpsWeak={error != null || track.accuracy == null || track.accuracy > 25}
-          onUnlock={() => setPocket(false)}
+          onUnlock={unlock}
         />
       )}
     </>
   );
-}
+});
 
 function Stat({ label, value, sub, subClass = "" }: { label: string; value: string; sub?: string; subClass?: string }) {
   return (
