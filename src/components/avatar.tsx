@@ -26,7 +26,7 @@ export function Avatar({
       style={{ width: size, height: size }}
     >
       {url ? (
-        <Image src={url} alt={name ?? "Profilbild"} fill sizes={`${size * 2}px`} className="object-cover" />
+        <Image src={url} alt={name ?? "Profilbild"} fill sizes={`${size}px`} className="object-cover" />
       ) : (
         <span
           className="flex h-full w-full items-center justify-center font-semibold text-lime"
