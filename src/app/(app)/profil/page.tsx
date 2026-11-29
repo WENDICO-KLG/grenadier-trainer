@@ -6,11 +6,11 @@ import { ExamDateForm } from "@/components/exam-date-form";
 import { InstallAppButton } from "@/components/install-app";
 import { NameForm } from "@/components/name-form";
 import { Card, SectionTitle } from "@/components/ui";
-import { getDiscoverable, getUserData } from "@/lib/data";
+import { getAuthUser, getDiscoverable, getUserData } from "@/lib/data";
 
 export default async function ProfilePage() {
-  const { user, profile } = await getUserData();
-  const discoverable = await getDiscoverable(user.id);
+  const { id: userId } = await getAuthUser();
+  const [{ user, profile }, discoverable] = await Promise.all([getUserData(), getDiscoverable(userId)]);
 
   return (
     <div>

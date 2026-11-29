@@ -44,6 +44,8 @@ const nextConfig: NextConfig = {
     staleTimes: { dynamic: 30 },
   },
   images: {
+    // Optimierte Bilder 31 Tage cachen (statt 4 h): Quellen sind statisch bzw. haben eindeutige Namen
+    minimumCacheTTL: 2678400,
     // Profilbilder aus dem öffentlichen Supabase-Storage-Bucket "avatars"
     remotePatterns: supabaseUrl
       ? [new URL(`${supabaseUrl.replace(/\/$/, "")}/storage/v1/object/public/avatars/**`)]

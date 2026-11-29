@@ -3,7 +3,7 @@
 import "leaflet/dist/leaflet.css";
 import type { Circle, CircleMarker, Map as LeafletMap, Polyline } from "leaflet";
 import { LocateFixed } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import type { GpsPoint } from "@/lib/gps";
 
 // Offizielle Landeskarte (grau) von swisstopo – Open Government Data, frei nutzbar mit Quellenangabe
@@ -14,7 +14,7 @@ const LIME = "#c8f04a";
  * Karte mit der gelaufenen Strecke. Leaflet wird erst im Browser geladen.
  * Folgt automatisch der aktuellen Position, bis man die Karte selbst verschiebt.
  */
-export function RouteMap({
+export const RouteMap = memo(function RouteMap({
   route,
   current,
   accuracy,
@@ -30,6 +30,8 @@ export function RouteMap({
   const line = useRef<Polyline | null>(null);
   const dot = useRef<CircleMarker | null>(null);
   const halo = useRef<Circle | null>(null);
+  // Bereits gezeichnete Strecke: neue Punkte nur anhängen statt alles neu zu setzen
+  const drawn = useRef<GpsPoint[] | null>(null);
   const [follow, setFollow] = useState(true);
   const followRef = useRef(true);
   const [ready, setReady] = useState(false);
@@ -79,7 +81,19 @@ export function RouteMap({
   useEffect(() => {
     const m = map.current;
     if (!ready || !m) return;
-    line.current?.setLatLngs(route.map((p) => [p.lat, p.lng]));
+    const l = line.current;
+    const prev = drawn.current;
+    if (l && route !== prev) {
+      // Nur anhängen, wenn die neue Strecke die alte fortsetzt (sonst z. B. Reset → komplett neu)
+      const appended =
+        prev != null && route.length >= prev.length && (prev.length === 0 || route[prev.length - 1] === prev[prev.length - 1]);
+      if (appended) {
+        for (let i = prev.length; i < route.length; i++) l.addLatLng([route[i].lat, route[i].lng]);
+      } else {
+        l.setLatLngs(route.map((p) => [p.lat, p.lng]));
+      }
+      drawn.current = route;
+    }
     if (current) {
       dot.current?.setLatLng([current.lat, current.lng]);
       halo.current?.setLatLng([current.lat, current.lng]).setRadius(accuracy ?? 0);
@@ -112,4 +126,4 @@ export function RouteMap({
       )}
     </div>
   );
-}
+});

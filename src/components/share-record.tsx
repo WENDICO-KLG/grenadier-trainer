@@ -3,7 +3,6 @@
 import { Check, Download, Share2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { getExercise, gradeFor, type ExerciseId } from "@/lib/exercises";
-import { recordShareText, renderRecordCard } from "@/lib/share-card";
 
 interface Props {
   exerciseId: ExerciseId;
@@ -62,18 +61,23 @@ function ShareSheet({
     () => ({ exercise, value, grade, previous, name, isNew }),
     [exercise, value, grade, previous, name, isNew],
   );
-  const text = recordShareText(input);
 
+  const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "shared" | "saved" | "copied">("idle");
   const [error, setError] = useState<string | null>(null);
 
-  // Bild vorab erzeugen: Safari erlaubt navigator.share nur direkt nach dem Tippen
+  // Bild vorab erzeugen: Safari erlaubt navigator.share nur direkt nach dem Tippen.
+  // Der Canvas-Code wird erst hier geladen (nicht mit der Seite).
   useEffect(() => {
     let url: string | null = null;
     let cancelled = false;
-    renderRecordCard(input)
+    import("@/lib/share-card")
+      .then(({ recordShareText, renderRecordCard }) => {
+        if (!cancelled) setText(recordShareText(input));
+        return renderRecordCard(input);
+      })
       .then((blob) => {
         if (cancelled) return;
         url = URL.createObjectURL(blob);
