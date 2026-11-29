@@ -108,17 +108,12 @@ export async function saveTestResult(exercise: ExerciseId, value: number) {
   const { supabase, user } = await requireUser();
   const grade = gradeFor(ex, value)!;
 
-  const { error } = await supabase
-    .from("test_results")
-    .insert({ user_id: user.id, exercise, value, grade });
+  // Insert und Lesen des alten Rekords sind unabhängig → parallel (spart einen Round Trip)
+  const [{ error }, { data: current }] = await Promise.all([
+    supabase.from("test_results").insert({ user_id: user.id, exercise, value, grade }),
+    supabase.from("user_exercises").select("record").eq("user_id", user.id).eq("exercise", exercise).maybeSingle(),
+  ]);
   if (error) return { error: "Speichern fehlgeschlagen." };
-
-  const { data: current } = await supabase
-    .from("user_exercises")
-    .select("record")
-    .eq("user_id", user.id)
-    .eq("exercise", exercise)
-    .maybeSingle();
 
   const oldRecord = current?.record == null ? null : Number(current.record);
   const isRecord =

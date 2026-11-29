@@ -10,7 +10,7 @@ import {
   type MemberStatus,
 } from "@/components/friends";
 import { Card, GradeBadge, SectionTitle } from "@/components/ui";
-import { getExercisesFor, getFriendships, getUserData, listMembers } from "@/lib/data";
+import { getFriendships, getUserData, getVisibleExercises, listMembers } from "@/lib/data";
 import { averageGrade, EXERCISES, gradeFor, type ExerciseId } from "@/lib/exercises";
 import type { UserExercise } from "@/lib/data";
 import { daysUntil } from "@/lib/plan";
@@ -23,16 +23,13 @@ function prognosis(exercises: Map<ExerciseId, UserExercise> | undefined) {
 export default async function FriendsPage({ searchParams }: PageProps<"/freunde">) {
   const q = (await searchParams).q;
   const search = typeof q === "string" ? q : "";
-  const [{ user, profile }, friendships, { members, available: membersAvailable }] = await Promise.all([
-    getUserData(),
-    getFriendships(),
-    listMembers(search),
-  ]);
+  const [{ user, profile }, friendships, { members, available: membersAvailable }, exercisesFor] =
+    await Promise.all([getUserData(), getFriendships(), listMembers(search), getVisibleExercises()]);
   const friends = friendships.filter((f) => f.status === "accepted");
   const incoming = friendships.filter((f) => f.status === "pending" && f.incoming);
   const outgoing = friendships.filter((f) => f.status === "pending" && !f.incoming);
 
-  const records = await getExercisesFor([user.id, ...friends.map((f) => f.friend.id)]);
+  const records = exercisesFor([user.id, ...friends.map((f) => f.friend.id)]);
 
   const ranking = [
     { id: user.id, name: profile.display_name ?? "Du", avatar: profile.avatar_url, examDate: profile.exam_date, me: true },

@@ -35,6 +35,39 @@ export interface Friendship {
 
 const PROFILE_COLUMNS = "id, display_name, exam_date, avatar_url, friend_code";
 
+// ---------------------------------------------------------------------------
+// Optionale RPCs aus Migration 005 (fassen zwei Abfragen zu einer zusammen).
+// Solange 005 nicht ausgeführt ist, fällt jede Funktion auf die bisherigen Abfragen zurück.
+// Unbekannter Zustand: RPC und bisherige erste Abfrage laufen parallel (kein Zeitverlust);
+// danach wird nur noch der passende Weg genutzt. "Fehlt" wird nach 5 Minuten neu geprüft.
+// ---------------------------------------------------------------------------
+
+type Rpc = "my_friendships" | "exercise_comments_with_authors";
+const RPC_RECHECK_MS = 5 * 60_000;
+const rpcState = new Map<Rpc, { available: boolean; at: number }>();
+
+function rpcAvailable(name: Rpc): boolean | null {
+  const s = rpcState.get(name);
+  if (!s) return null;
+  if (!s.available && Date.now() - s.at > RPC_RECHECK_MS) return null;
+  return s.available;
+}
+
+function noteRpc(name: Rpc, error: { code?: string } | null) {
+  if (!error) rpcState.set(name, { available: true, at: Date.now() });
+  // PGRST202 = Funktion nicht im Schema-Cache, 42883 = Funktion existiert nicht
+  else if (error.code === "PGRST202" || error.code === "42883") {
+    rpcState.set(name, { available: false, at: Date.now() });
+  }
+}
+
+/** Startet eine (lazy) Supabase-Abfrage sofort; ein unbenutztes Ergebnis erzeugt keinen Unhandled Rejection. */
+function start<T>(query: PromiseLike<T>): Promise<T> {
+  const p = Promise.resolve(query);
+  p.catch(() => {});
+  return p;
+}
+
 function toExerciseMap(rows: { exercise: string; goal: unknown; record: unknown }[] | null) {
   const map = new Map<ExerciseId, UserExercise>();
   for (const row of rows ?? []) {
@@ -108,13 +141,60 @@ export async function getResults(
   }));
 }
 
+const emptyProfile = (id: string): Profile => ({
+  id,
+  display_name: null,
+  exam_date: null,
+  avatar_url: null,
+  friend_code: null,
+});
+
+interface FriendshipRpcRow {
+  id: number;
+  status: string;
+  incoming: boolean;
+  friend_id: string;
+  profile_id: string | null;
+  display_name: string | null;
+  exam_date: string | null;
+  avatar_url: string | null;
+  friend_code: string | null;
+}
+
 export const getFriendships = cache(async (): Promise<Friendship[]> => {
   const user = await getAuthUser();
   const supabase = await createClient();
-  const { data: rows } = await supabase
-    .from("friendships")
-    .select("id, requester, addressee, status")
-    .order("created_at", { ascending: false });
+
+  const available = rpcAvailable("my_friendships");
+  const rpc = available !== false ? start(supabase.rpc("my_friendships")) : null;
+  const plain = () =>
+    supabase.from("friendships").select("id, requester, addressee, status").order("created_at", { ascending: false });
+  const plainQuery = available !== true ? start(plain()) : null;
+
+  if (rpc) {
+    const { data, error } = await rpc;
+    noteRpc("my_friendships", error);
+    if (!error) {
+      return ((data ?? []) as FriendshipRpcRow[]).map((r) => ({
+        id: r.id,
+        status: r.status as Friendship["status"],
+        incoming: r.incoming,
+        friend:
+          r.profile_id == null
+            ? emptyProfile(r.friend_id)
+            : {
+                id: r.profile_id,
+                display_name: r.display_name,
+                exam_date: r.exam_date,
+                avatar_url: r.avatar_url,
+                friend_code: r.friend_code,
+              },
+      }));
+    }
+  }
+
+  // Bisheriger Weg (ohne Migration 005): Freundschaften, dann Profile der anderen Personen
+  const { data: rows } = await (plainQuery ?? plain());
   if (!rows?.length) return [];
 
   const otherIds = rows.map((r) => (r.requester === user.id ? r.addressee : r.requester));
@@ -127,30 +207,43 @@ export const getFriendships = cache(async (): Promise<Friendship[]> => {
       id: r.id,
       status: r.status as Friendship["status"],
       incoming: r.addressee === user.id,
-      friend: byId.get(otherId) ?? {
-        id: otherId,
-        display_name: null,
-        exam_date: null,
-        avatar_url: null,
-        friend_code: null,
-      },
+      friend: byId.get(otherId) ?? emptyProfile(otherId),
     };
   });
 });
 
+type ExerciseRow = { user_id: string; exercise: string; goal: unknown; record: unknown };
+
+function groupExercises(userIds: string[], rows: ExerciseRow[]) {
+  const result = new Map<string, Map<ExerciseId, UserExercise>>();
+  for (const id of userIds) {
+    result.set(id, toExerciseMap(rows.filter((r) => r.user_id === id)));
+  }
+  return result;
+}
+
 /** Rekorde mehrerer Benutzer (eigene + Freunde, per RLS geschützt) */
 export async function getExercisesFor(userIds: string[]) {
-  const result = new Map<string, Map<ExerciseId, UserExercise>>();
-  if (userIds.length === 0) return result;
+  if (userIds.length === 0) return new Map<string, Map<ExerciseId, UserExercise>>();
   const supabase = await createClient();
   const { data } = await supabase
     .from("user_exercises")
     .select("user_id, exercise, goal, record")
     .in("user_id", userIds);
-  for (const id of userIds) {
-    result.set(id, toExerciseMap((data ?? []).filter((r) => r.user_id === id)));
-  }
-  return result;
+  return groupExercises(userIds, data ?? []);
+}
+
+/**
+ * Wie getExercisesFor(), aber ohne die IDs vorher zu kennen: lädt alle per RLS sichtbaren Rekorde
+ * (eigene + bestätigte Freunde – genau die Menge, die getExercisesFor([ich, ...Freunde]) liefert),
+ * damit die Abfrage parallel zu getFriendships() laufen kann. Das Ergebnis ist eine Funktion,
+ * die die Rekorde für die gewünschten IDs gruppiert (gleiches Format wie getExercisesFor).
+ */
+export async function getVisibleExercises() {
+  const supabase = await createClient();
+  const { data } = await supabase.from("user_exercises").select("user_id, exercise, goal, record");
+  const rows = data ?? [];
+  return (userIds: string[]) => groupExercises(userIds, rows);
 }
 
 // ---------------------------------------------------------------------------
@@ -185,26 +278,17 @@ function timeAgo(iso: string, now = Date.now()): string {
   return new Date(iso).toLocaleDateString("de-CH", { day: "numeric", month: "short", year: "numeric" });
 }
 
-/** Kommentare einer Übung als Baum: neueste Hauptkommentare zuerst, Antworten chronologisch. */
-export async function getComments(
-  exercise: ExerciseId,
-): Promise<{ comments: ExerciseComment[]; available: boolean }> {
-  const supabase = await createClient();
-  const { data: rows, error } = await supabase
-    .from("exercise_comments")
-    .select("id, user_id, parent_id, body, created_at")
-    .eq("exercise", exercise)
-    .order("created_at", { ascending: false })
-    .limit(300);
-  if (error) return { comments: [], available: false };
-  if (!rows?.length) return { comments: [], available: true };
+type CommentRow = { id: number; user_id: string; parent_id: number | null; body: string; created_at: string };
 
-  const ids = [...new Set(rows.map((r) => r.user_id as string))];
-  const { data: authors } = await supabase.rpc("comment_authors", { ids });
-  const byId = new Map(((authors ?? []) as CommentAuthor[]).map((a) => [a.id, a]));
+interface CommentRpcRow extends CommentRow {
+  author_id: string | null;
+  author_display_name: string | null;
+  author_avatar_url: string | null;
+}
 
+function buildCommentTree(rows: CommentRow[], byId: Map<string, CommentAuthor>): ExerciseComment[] {
   const now = Date.now();
-  const toComment = (r: (typeof rows)[number]): ExerciseComment => ({
+  const toComment = (r: CommentRow): ExerciseComment => ({
     id: r.id,
     userId: r.user_id,
     body: r.body,
@@ -219,7 +303,62 @@ export async function getComments(
   for (const r of [...rows].reverse()) {
     if (r.parent_id != null) rootById.get(r.parent_id)?.replies.push(toComment(r));
   }
-  return { comments: roots, available: true };
+  return roots;
+}
+
+/** Kommentare einer Übung als Baum: neueste Hauptkommentare zuerst, Antworten chronologisch. */
+export async function getComments(
+  exercise: ExerciseId,
+): Promise<{ comments: ExerciseComment[]; available: boolean }> {
+  const supabase = await createClient();
+
+  const available = rpcAvailable("exercise_comments_with_authors");
+  const rpc = available !== false ? start(supabase.rpc("exercise_comments_with_authors", { ex: exercise })) : null;
+  const plain = () =>
+    supabase
+      .from("exercise_comments")
+      .select("id, user_id, parent_id, body, created_at")
+      .eq("exercise", exercise)
+      .order("created_at", { ascending: false })
+      .limit(300);
+  const plainQuery = available !== true ? start(plain()) : null;
+
+  if (rpc) {
+    const { data, error } = await rpc;
+    noteRpc("exercise_comments_with_authors", error);
+    if (!error) {
+      const rows = (data ?? []) as CommentRpcRow[];
+      const byId = new Map<string, CommentAuthor>();
+      for (const r of rows) {
+        if (r.author_id != null && !byId.has(r.author_id)) {
+          byId.set(r.author_id, {
+            id: r.author_id,
+            display_name: r.author_display_name,
+            avatar_url: r.author_avatar_url,
+          });
+        }
+      }
+      const plainRows: CommentRow[] = rows.map((r) => ({
+        id: r.id,
+        user_id: r.user_id,
+        parent_id: r.parent_id,
+        body: r.body,
+        created_at: r.created_at,
+      }));
+      return { comments: buildCommentTree(plainRows, byId), available: true };
+    }
+  }
+
+  // Bisheriger Weg (ohne Migration 005): Kommentare, dann comment_authors()
+  const { data: rows, error } = await (plainQuery ?? plain());
+  if (error) return { comments: [], available: false };
+  if (!rows?.length) return { comments: [], available: true };
+
+  const ids = [...new Set(rows.map((r) => r.user_id as string))];
+  const { data: authors } = await supabase.rpc("comment_authors", { ids });
+  const byId = new Map(((authors ?? []) as CommentAuthor[]).map((a) => [a.id, a]));
+
+  return { comments: buildCommentTree(rows as CommentRow[], byId), available: true };
 }
 
 // ---------------------------------------------------------------------------
