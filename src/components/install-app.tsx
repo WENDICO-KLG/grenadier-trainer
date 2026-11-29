@@ -22,16 +22,6 @@ import {
   type Platform,
 } from "@/lib/install";
 
-/** Registriert den Service Worker – einmal im Root-Layout eingebunden. */
-export function PwaSetup() {
-  useEffect(() => {
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => {});
-    }
-  }, []);
-  return null;
-}
-
 function useInstallState(): InstallState | null {
   // Server kennt den Status nicht → null, damit nichts aufblitzt
   return useSyncExternalStore(subscribeInstall, getInstallState, () => null);

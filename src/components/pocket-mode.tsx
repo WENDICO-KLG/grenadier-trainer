@@ -1,7 +1,7 @@
 "use client";
 
 import { Lock } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { formatTime } from "@/lib/exercises";
 
 const HOLD_MS = 1500;
@@ -11,7 +11,7 @@ const HOLD_MS = 1500;
  * alle Berührungen gesperrt, Entsperren nur durch 1.5 s Halten.
  * Bildschirm und GPS laufen im Hintergrund weiter (Wake Lock bleibt aktiv).
  */
-export function PocketMode({
+export const PocketMode = memo(function PocketMode({
   distanceKm,
   elapsed,
   gpsWeak,
@@ -116,4 +116,4 @@ export function PocketMode({
       </div>
     </div>
   );
-}
+});

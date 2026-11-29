@@ -2,14 +2,13 @@
 
 import { MessageCircle, Pause, Play, RotateCcw, Satellite, Undo2, Volume2, VolumeX, X } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { saveTestResult } from "@/app/actions";
-import { GpsMarchView } from "@/components/gps-march-view";
-import { ShareRecordButton } from "@/components/share-record";
 import { useGpsSupported, useGpsTracking } from "@/components/use-gps-tracking";
 import { ExerciseImage } from "@/components/ui";
 import { ValueInput } from "@/components/value-input";
 import { beep, cancelBeeps, getAudio, scheduleBeep, TONE, vibrate } from "@/lib/audio";
+import { TARGET_DISTANCE } from "@/lib/gps";
 import { speak, spokenTime, unlockSpeech } from "@/lib/speech";
 import {
   formatTime,
@@ -25,6 +24,10 @@ type Stage = "setup" | "countdown" | "running" | "result";
 
 const COUNTDOWN_MS = 3000;
 const CADENCE_OPTIONS = [0.75, 1, 1.25, 1.5];
+
+// Selten gebrauchte Teile erst bei Bedarf laden (nicht mit der Seite)
+type GpsMarchViewComponent = typeof import("@/components/gps-march-view").GpsMarchView;
+type ShareRecordButtonComponent = typeof import("@/components/share-record").ShareRecordButton;
 
 export function TestRunner({
   exerciseId,
@@ -133,18 +136,86 @@ export function TestRunner({
     repsRef.current = reps;
   }, [reps]);
 
+  // GPS-Laufansicht (inkl. Taschen-Modus) laden, sobald GPS-Tracking gewählt ist –
+  // spätestens während des 3-s-Countdowns ist sie da
+  const [GpsView, setGpsView] = useState<GpsMarchViewComponent | null>(null);
+  useEffect(() => {
+    if (!gpsOn || GpsView) return;
+    let off = false;
+    import("@/components/gps-march-view").then((m) => {
+      if (!off) setGpsView(() => m.GpsMarchView);
+    });
+    return () => {
+      off = true;
+    };
+  }, [gpsOn, GpsView]);
+
+  // Alles, was die Laufanzeige aus der Zeit ableitet. Ändert sich davon nichts, braucht es keinen
+  // neuen Render. null = Anzeige bewegt sich laufend (Balken/Takt-Punkt) → jedes Frame rendern.
+  const displayKey = useRef<(el: number) => string | null>(() => null);
+  const distance = gps.track.distance;
+  useLayoutEffect(() => {
+    displayKey.current = (el) => {
+      if (ex.mode === "countdown-reps" || ex.mode === "cadence") return null;
+      if (ex.mode === "open-reps") return `${Math.round(el)}`;
+      if (gpsOn) {
+        // GpsMarchView: Zeit, Ø Pace, Prognose + Note; Taschen-Modus: Verschiebung pro Minute
+        const projected = distance >= 300 ? (el / distance) * TARGET_DISTANCE : null;
+        return [
+          Math.round(el),
+          Math.floor(el / 60),
+          distance >= 100 ? Math.round((el / distance) * 1000) : "",
+          projected != null ? Math.round(projected) : "",
+          projected != null ? gradeFor(ex, projected) : "",
+        ].join("|");
+      }
+      // StopwatchView: Zeit, nächste Notenstufe, Note jetzt, aktueller km
+      return [
+        Math.round(el),
+        ex.table.findIndex(([t]) => el <= t),
+        gradeFor(ex, el),
+        laps.length > 0 ? Math.round(el - (laps.at(-1) ?? 0)) : "",
+      ].join("|");
+    };
+  });
+
+  // Neue GPS-Distanz → falls Pace/Prognose mit der aktuellen Zeit anders aussähen,
+  // Uhr noch vor dem Zeichnen auffrischen
+  useLayoutEffect(() => {
+    if (stageRef.current !== "running") return;
+    const n = performance.now();
+    const c = clock.current;
+    const fresh = Math.max(0, ((c.pausedAt ?? n) - c.t0 - c.pausedTotal) / 1000);
+    const key = displayKey.current(fresh);
+    if (key != null && key !== displayKey.current(elapsed)) setNow(n);
+  }, [gps.track, elapsed]);
+
   // Animations-Loop während Countdown und Test, inkl. automatischer Stage-Wechsel
   useEffect(() => {
     if (stage !== "countdown" && stage !== "running") return;
     const hasLimit = ex.mode === "countdown-reps" || ex.mode === "cadence";
     let raf = 0;
+    let shown: string | null | undefined;
     const loop = () => {
       const n = performance.now();
-      setNow(n);
       const el = (n - t0) / 1000;
-      if (stage === "countdown" && el >= 0) return setStage("running");
+      if (stage === "countdown" && el >= 0) {
+        setNow(n);
+        return setStage("running");
+      }
       if (stage === "running" && hasLimit && el >= limit) {
+        setNow(n);
         return finish(ex.mode === "cadence" ? limit : repsRef.current);
+      }
+      // Nur neu rendern, wenn sich an der Anzeige etwas ändert (Sekunde, Countdown-Ziffer, …)
+      const c = clock.current;
+      const key =
+        stage === "countdown"
+          ? `${Math.ceil((t0 - n) / 1000)}`
+          : displayKey.current(Math.max(0, ((c.pausedAt ?? n) - c.t0 - c.pausedTotal) / 1000));
+      if (key == null || key !== shown) {
+        shown = key;
+        setNow(n);
       }
       raf = requestAnimationFrame(loop);
     };
@@ -217,14 +288,24 @@ export function TestRunner({
     vibrate(12);
   };
 
-  const togglePause = () => {
+  const togglePause = useCallback(() => {
+    const n = performance.now();
     if (pausedAt == null) {
-      setPausedAt(performance.now());
+      setPausedAt(n);
     } else {
-      setPausedTotal((p) => p + performance.now() - pausedAt);
+      setPausedTotal((p) => p + n - pausedAt);
       setPausedAt(null);
     }
-  };
+    setNow(n);
+  }, [pausedAt]);
+
+  // Zeit direkt an der Uhr ablesen (die Anzeige wird nur einmal pro Sekunde neu gerendert)
+  const finishTimed = useCallback(() => finish(Math.round(getElapsed())), [finish, getElapsed]);
+  const addLap = useCallback(() => {
+    const el = getElapsed();
+    setLaps((l) => [...l, el]);
+    setNow(performance.now());
+  }, [getElapsed]);
 
   // ---------- Setup ----------
   if (stage === "setup") {
@@ -443,8 +524,8 @@ export function TestRunner({
 
       {ex.mode === "cadence" && <CadenceView elapsed={elapsed} cadence={cadence} limit={limit} labels={ex.cadenceLabels!} grade={liveGrade} onStop={() => finish(Math.min(limit, Math.floor(elapsed)))} />}
 
-      {ex.mode === "stopwatch" && gpsOn && (
-        <GpsMarchView
+      {ex.mode === "stopwatch" && gpsOn && GpsView && (
+        <GpsView
           elapsed={elapsed}
           paused={pausedAt != null}
           track={gps.track}
@@ -453,9 +534,10 @@ export function TestRunner({
           goal={goal}
           sound={sound}
           onPause={togglePause}
-          onFinish={() => finish(Math.round(elapsed))}
+          onFinish={finishTimed}
         />
       )}
+      {ex.mode === "stopwatch" && gpsOn && !GpsView && <div className="min-h-[30dvh] flex-1 rounded-3xl bg-card" />}
 
       {ex.mode === "stopwatch" && !gpsOn && (
         <StopwatchView
@@ -464,9 +546,9 @@ export function TestRunner({
           laps={laps}
           goal={goal}
           grade={liveGrade}
-          onLap={() => setLaps((l) => [...l, elapsed])}
+          onLap={addLap}
           onPause={togglePause}
-          onFinish={() => finish(Math.round(elapsed))}
+          onFinish={finishTimed}
         />
       )}
     </Screen>
@@ -644,6 +726,18 @@ function ResultView({
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
+  // Teilen-Button vorab laden, damit er zusammen mit "Neuer Rekord!" erscheint
+  const [ShareRecordButton, setShareRecordButton] = useState<ShareRecordButtonComponent | null>(null);
+  useEffect(() => {
+    let off = false;
+    import("@/components/share-record").then((m) => {
+      if (!off) setShareRecordButton(() => m.ShareRecordButton);
+    });
+    return () => {
+      off = true;
+    };
+  }, []);
+
   const grade = gradeFor(ex, value);
   const goalReached =
     goal != null && value != null && (ex.lowerIsBetter ? value <= goal : value >= goal);
@@ -691,7 +785,7 @@ function ResultView({
         {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
       </div>
 
-      {saved?.isRecord && value != null && (
+      {saved?.isRecord && value != null && ShareRecordButton && (
         <div className="mb-3">
           <ShareRecordButton exerciseId={ex.id} value={value} previous={record} name={userName} isNew />
         </div>
