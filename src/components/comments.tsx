@@ -4,6 +4,7 @@ import { CornerDownRight, MessageCircle, Send, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { addComment, deleteComment } from "@/app/actions";
 import { Avatar } from "@/components/avatar";
+import { Spinner } from "@/components/spinner";
 import type { ExerciseComment } from "@/lib/data";
 import type { ExerciseId } from "@/lib/exercises";
 
@@ -215,7 +216,7 @@ function Composer({
           disabled={!trimmed || pending}
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-lime text-black disabled:bg-card-2 disabled:text-muted"
         >
-          <Send size={18} className={pending ? "animate-pulse" : ""} />
+          {pending ? <Spinner size={18} /> : <Send size={18} />}
         </button>
       </div>
       <div className="flex justify-between px-1 pt-1.5 text-xs text-muted">

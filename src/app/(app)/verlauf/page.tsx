@@ -64,7 +64,7 @@ export default async function HistoryPage() {
 
 function Sparklines({ results }: { results: Awaited<ReturnType<typeof getResults>> }) {
   return (
-    <div className="mb-8 grid grid-cols-2 gap-2">
+    <div className="stagger mb-8 grid grid-cols-2 gap-2">
       {EXERCISES.map((ex) => {
         const series = results
           .filter((r) => r.exercise === ex.id)

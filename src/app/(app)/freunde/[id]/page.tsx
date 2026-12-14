@@ -74,7 +74,7 @@ export default async function FriendPage({ params }: PageProps<"/freunde/[id]">)
         <span className="text-right">{name.split(" ")[0]}</span>
         <span className="text-right">Du</span>
       </div>
-      <div className="space-y-2">
+      <div className="stagger space-y-2">
         {rows.map(({ ex, their, my, theirGrade, myGrade, leader }) => (
           <div key={ex.id} className="grid grid-cols-[1fr_5rem_5rem] items-center gap-1 rounded-3xl bg-card p-3 pr-4">
             <div className="flex min-w-0 items-center gap-3">

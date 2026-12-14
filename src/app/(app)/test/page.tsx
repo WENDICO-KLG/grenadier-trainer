@@ -29,7 +29,7 @@ export default async function TestOverviewPage() {
         </p>
       </header>
 
-      <div className="space-y-3">
+      <div className="stagger space-y-3">
         {EXERCISES.map((ex) => {
           const info = modeInfo(ex);
           const Icon = info.icon;

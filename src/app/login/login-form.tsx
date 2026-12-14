@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
+import { Spinner } from "@/components/spinner";
 import { authenticate, signInWithGoogle } from "./actions";
 
 /** Umschalter Anmelden/Registrieren + Formular – der einzige interaktive Teil der Login-Seite. */
@@ -57,8 +58,9 @@ export function LoginForm({ initialError }: { initialError?: string }) {
 
         <button
           disabled={pending}
-          className="mt-2 h-14 w-full rounded-2xl bg-lime font-semibold text-black transition active:scale-[0.98] disabled:opacity-60"
+          className="mt-2 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-lime font-semibold text-black transition active:scale-[0.98] disabled:opacity-60"
         >
+          {pending && <Spinner />}
           {pending ? "Einen Moment…" : mode === "signin" ? "Anmelden" : "Konto erstellen"}
         </button>
       </form>
@@ -74,7 +76,7 @@ function GoogleButton() {
       disabled={pending}
       className="flex h-14 w-full items-center justify-center gap-3 rounded-2xl border border-line bg-card font-medium transition active:scale-[0.98] disabled:opacity-60"
     >
-      <GoogleLogo />
+      {pending ? <Spinner size={20} /> : <GoogleLogo />}
       {pending ? "Weiterleitung zu Google…" : "Weiter mit Google"}
     </button>
   );

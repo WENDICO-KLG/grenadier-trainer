@@ -1,10 +1,11 @@
-import { CalendarDays, LogOut, Mail } from "lucide-react";
+import { CalendarDays, Mail } from "lucide-react";
 import { signOut } from "@/app/actions";
 import { AvatarUpload } from "@/components/avatar-upload";
 import { DiscoverableToggle } from "@/components/discoverable-toggle";
 import { ExamDateForm } from "@/components/exam-date-form";
 import { InstallAppButton } from "@/components/install-app";
 import { NameForm } from "@/components/name-form";
+import { SignOutButton } from "@/components/sign-out-button";
 import { Card, SectionTitle } from "@/components/ui";
 import { getAuthUser, getDiscoverable, getUserData } from "@/lib/data";
 
@@ -68,9 +69,7 @@ export default async function ProfilePage() {
       </Card>
 
       <form action={signOut} className="mt-8">
-        <button className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-card text-sm font-medium text-red-400">
-          <LogOut size={16} /> Abmelden
-        </button>
+        <SignOutButton />
       </form>
     </div>
   );

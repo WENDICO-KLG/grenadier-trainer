@@ -157,7 +157,7 @@ export default async function HomePage() {
 
       {/* Übungen */}
       <SectionTitle>Disziplinen</SectionTitle>
-      <div className="space-y-2">
+      <div className="stagger space-y-2">
         {rows.map(({ ex, record, goal, grade, progress }) => (
           <Link
             key={ex.id}

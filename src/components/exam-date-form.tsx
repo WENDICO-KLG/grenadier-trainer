@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { updateProfile } from "@/app/actions";
+import { SavedCheck, Spinner } from "@/components/spinner";
 
 export function ExamDateForm({ initial, compact = false }: { initial: string | null; compact?: boolean }) {
   const [value, setValue] = useState(initial ?? "");
@@ -28,9 +29,9 @@ export function ExamDateForm({ initial, compact = false }: { initial: string | n
       <button
         onClick={save}
         disabled={pending || (!dirty && !saved)}
-        className="h-12 shrink-0 rounded-xl bg-lime px-5 font-semibold text-black disabled:bg-card-2 disabled:text-muted"
+        className="flex h-12 min-w-28 shrink-0 items-center justify-center rounded-xl bg-lime px-5 font-semibold text-black transition active:scale-[0.97] disabled:bg-card-2 disabled:text-muted"
       >
-        {saved ? "✓" : pending ? "…" : "Speichern"}
+        {saved ? <SavedCheck /> : pending ? <Spinner /> : "Speichern"}
       </button>
     </div>
   );

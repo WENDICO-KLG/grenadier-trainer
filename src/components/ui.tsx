@@ -62,7 +62,7 @@ export function ProgressBar({ value }: { value: number }) {
   const pct = Math.max(0, Math.min(1, value)) * 100;
   return (
     <div className="h-1.5 w-full overflow-hidden rounded-full bg-card-2">
-      <div className="h-full rounded-full bg-lime transition-all" style={{ width: `${pct}%` }} />
+      <div className="animate-bar h-full rounded-full bg-lime transition-all" style={{ width: `${pct}%` }} />
     </div>
   );
 }

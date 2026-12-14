@@ -3,6 +3,7 @@
 import { Target, Trophy } from "lucide-react";
 import { useState, useTransition } from "react";
 import { saveExerciseSettings } from "@/app/actions";
+import { SavedCheck, Spinner } from "@/components/spinner";
 import { GradeBadge } from "@/components/ui";
 import { ValueInput } from "@/components/value-input";
 import {
@@ -91,9 +92,23 @@ export function GoalRecordEditor({
       <button
         onClick={save}
         disabled={!dirty || pending}
-        className="mt-5 h-12 w-full rounded-2xl bg-lime font-semibold text-black transition disabled:bg-card-2 disabled:text-muted"
+        className={`mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-2xl font-semibold text-black transition active:scale-[0.98] ${
+          saved ? "bg-lime" : "bg-lime disabled:bg-card-2 disabled:text-muted"
+        }`}
       >
-        {saved ? "Gespeichert ✓" : pending ? "Speichert…" : tab === "goal" ? "Ziel speichern" : "Rekord speichern"}
+        {saved ? (
+          <>
+            <SavedCheck /> Gespeichert
+          </>
+        ) : pending ? (
+          <>
+            <Spinner /> Speichert…
+          </>
+        ) : tab === "goal" ? (
+          "Ziel speichern"
+        ) : (
+          "Rekord speichern"
+        )}
       </button>
     </div>
   );

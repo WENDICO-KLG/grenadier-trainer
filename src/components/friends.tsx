@@ -4,6 +4,7 @@ import { Check, Copy, Search, Share2, UserPlus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { acceptFriendRequest, inviteMember, removeFriendship, sendFriendRequest } from "@/app/actions";
+import { Spinner } from "@/components/spinner";
 
 const noop = () => () => {};
 
@@ -84,7 +85,7 @@ export function AddFriendForm() {
           disabled={code.length !== 6 || pending}
           className="flex h-12 shrink-0 items-center gap-2 rounded-xl bg-lime px-4 font-semibold text-black disabled:bg-card-2 disabled:text-muted"
         >
-          <UserPlus size={18} /> {pending ? "…" : "Hinzufügen"}
+          {pending ? <Spinner size={18} /> : <UserPlus size={18} />} Hinzufügen
         </button>
       </div>
       {msg && <p className={`mt-2 text-sm ${msg.ok ? "text-lime" : "text-red-400"}`}>{msg.text}</p>}
@@ -102,7 +103,7 @@ export function RequestActions({ id, incoming }: { id: number; incoming: boolean
           onClick={() => start(async () => void (await acceptFriendRequest(id)))}
           className="flex h-10 items-center gap-1 rounded-xl bg-lime px-3 text-sm font-semibold text-black disabled:opacity-50"
         >
-          <Check size={16} /> Annehmen
+          {pending ? <Spinner size={16} /> : <Check size={16} />} Annehmen
         </button>
       )}
       <button
@@ -190,8 +191,8 @@ export function MemberAction({
         onClick={onClick}
         className="flex h-9 items-center gap-1.5 rounded-xl bg-lime px-3 text-sm font-semibold text-black active:scale-95 disabled:opacity-60"
       >
-        {current === "incoming" ? <Check size={15} /> : <UserPlus size={15} />}
-        {pending ? "…" : current === "incoming" ? "Annehmen" : "Einladen"}
+        {pending ? <Spinner size={15} /> : current === "incoming" ? <Check size={15} /> : <UserPlus size={15} />}
+        {current === "incoming" ? "Annehmen" : "Einladen"}
       </button>
       {error && <span className="mt-1 text-xs text-red-400">{error}</span>}
     </div>
@@ -224,7 +225,7 @@ export function MemberSearch({ initial }: { initial: string }) {
         className="h-12 w-full rounded-2xl border border-line bg-card pl-11 pr-4 text-base outline-none placeholder:text-muted focus:border-lime"
       />
       {pending && (
-        <span className="absolute right-4 top-1/2 h-2 w-2 -translate-y-1/2 animate-pulse rounded-full bg-lime" />
+        <Spinner size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-lime" />
       )}
     </div>
   );

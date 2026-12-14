@@ -49,6 +49,111 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 /* ------------------------------------------------------------------------- */
+/* Mikro-Animationen: kurz (≤ 300 ms), damit nichts träge wirkt              */
+/* ------------------------------------------------------------------------- */
+
+/* Seiteninhalt (und Lade-Skelett) blendet beim Einfügen weich ein – siehe (app)/template.tsx */
+@keyframes enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.page-enter > *,
+.animate-enter {
+  animation: enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+/* Skelett nur einblenden, ohne Verschieben: ein transform würde den fixierten Ladebalken darin mitverschieben */
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+.page-enter > [aria-busy="true"] {
+  animation: fade-in 150ms ease-out both;
+}
+
+/* Listen erscheinen leicht gestaffelt (max. 8 Stufen, damit lange Listen nicht warten) */
+.stagger > * {
+  animation: enter 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.stagger > :nth-child(2) { animation-delay: 30ms; }
+.stagger > :nth-child(3) { animation-delay: 60ms; }
+.stagger > :nth-child(4) { animation-delay: 90ms; }
+.stagger > :nth-child(5) { animation-delay: 120ms; }
+.stagger > :nth-child(6) { animation-delay: 150ms; }
+.stagger > :nth-child(7) { animation-delay: 180ms; }
+.stagger > :nth-child(n + 8) { animation-delay: 210ms; }
+
+/* Fortschrittsbalken wachsen beim Erscheinen von 0 auf ihren Wert */
+@keyframes bar-grow {
+  from { width: 0; }
+}
+.animate-bar {
+  animation: bar-grow 700ms cubic-bezier(0.2, 0.8, 0.2, 1) 120ms both;
+}
+
+/* Bestätigung nach dem Speichern (✓) */
+@keyframes check-in {
+  0% { opacity: 0; transform: scale(0.4); }
+  60% { opacity: 1; transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+.animate-check {
+  display: inline-block;
+  animation: check-in 280ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+/* Lade-Skelett: sanfter Lichtschimmer statt hartem Pulsieren */
+@keyframes shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+.skeleton {
+  background-color: var(--color-card);
+  background-image: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.045) 50%, transparent 70%);
+  background-size: 200% 100%;
+  animation: shimmer 1.3s linear infinite;
+}
+
+/* Dünner Ladebalken oben, solange ein Lade-Skelett sichtbar ist – siehe components/skeleton.tsx.
+   Erscheint erst nach 120 ms: schnelle Seitenwechsel flackern nicht. */
+.nav-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 90;
+  height: 2.5px;
+  width: 100%;
+  background: var(--color-lime);
+  box-shadow: 0 0 10px rgb(200 240 74 / 0.6);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 300ms ease 150ms, width 200ms ease;
+}
+@keyframes nav-trickle {
+  0% { width: 0; opacity: 1; }
+  30% { width: 45%; }
+  100% { width: 85%; opacity: 1; }
+}
+.nav-progress[data-loading="true"] {
+  transition: none;
+  animation: nav-trickle 6s cubic-bezier(0.1, 0.7, 0.2, 1) 120ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter > *,
+  .animate-enter,
+  .stagger > *,
+  .animate-bar,
+  .animate-check,
+  .skeleton {
+    animation: none;
+  }
+  .nav-progress[data-loading="true"] {
+    animation: none;
+    width: 85%;
+    opacity: 1;
+  }
+}
+
+/* ------------------------------------------------------------------------- */
 /* Öffnungs-Animation                                                        */
 /* ------------------------------------------------------------------------- */
 .splash {
@@ -61,7 +166,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   justify-content: center;
   gap: 1.25rem;
   background: var(--color-bg);
-  animation: splash-out 450ms ease-in 1150ms forwards;
+  animation: splash-out 250ms ease-in 600ms forwards;
 }
 .splash-glow {
   position: absolute;
@@ -70,13 +175,13 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   border-radius: 9999px;
   background: radial-gradient(circle, rgb(200 240 74 / 0.28), transparent 65%);
   opacity: 0;
-  animation: splash-glow 1100ms ease-out 250ms forwards;
+  animation: splash-glow 700ms ease-out 100ms forwards;
 }
 .splash-logo {
   position: relative;
   border-radius: 1.75rem;
   box-shadow: 0 0 0 1px var(--color-line);
-  animation: splash-logo 700ms cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+  animation: splash-logo 450ms cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
 }
 .splash-title {
   position: relative;
@@ -84,7 +189,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   font-weight: 700;
   text-transform: uppercase;
   color: #f2f4f1;
-  animation: splash-title 600ms ease-out 300ms both;
+  animation: splash-title 400ms ease-out 150ms both;
 }
 .splash-bar {
   position: relative;
@@ -93,7 +198,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   overflow: hidden;
   border-radius: 9999px;
   background: var(--color-card-2);
-  animation: splash-fade 300ms ease-out 350ms both;
+  animation: splash-fade 200ms ease-out 150ms both;
 }
 .splash-bar span {
   display: block;
@@ -101,7 +206,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   border-radius: inherit;
   background: var(--color-lime);
   transform-origin: left;
-  animation: splash-bar 800ms cubic-bezier(0.4, 0, 0.2, 1) 400ms both;
+  animation: splash-bar 450ms cubic-bezier(0.4, 0, 0.2, 1) 150ms both;
 }
 
 @keyframes splash-logo {
@@ -129,7 +234,9 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   to { opacity: 0; visibility: hidden; }
 }
 
-@media (prefers-reduced-motion: reduce) {
+/* Nur beim Start der installierten App (Homescreen) zeigen. Im Browser verdeckt sie sonst
+   bei jedem Neuladen bereits geladene Inhalte und lässt die Seite langsamer wirken. */
+@media (prefers-reduced-motion: reduce), not all and (display-mode: standalone) {
   .splash { display: none; }
 }
 

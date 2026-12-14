@@ -131,7 +131,7 @@ export default async function FriendsPage({ searchParams }: PageProps<"/freunde"
           <p className="mt-1 text-sm text-muted">Lade oben jemanden ein – sobald er annimmt, seht ihr gegenseitig eure Rekorde.</p>
         </Card>
       ) : (
-        <div className="space-y-2">
+        <div className="stagger space-y-2">
           {ranking.map((p, i) => {
             const days = daysUntil(p.examDate);
             const row = (
