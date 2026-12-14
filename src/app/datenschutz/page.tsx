@@ -25,7 +25,7 @@ export default function DatenschutzPage() {
           E-Mail: <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
         </p>
         <p>
-          Diese Erklärung gilt für die Web-App «Grenadier Trainer» (grenadier-aushebung.netlify.app). Wir bearbeiten
+          Diese Erklärung gilt für die Web-App «Grenadier Trainer» (grenadier-trainer.ch). Wir bearbeiten
           Personendaten nach dem Schweizer Datenschutzgesetz (DSG) und, soweit anwendbar, nach der
           EU-Datenschutz-Grundverordnung (DSGVO).
         </p>
