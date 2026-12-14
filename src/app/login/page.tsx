@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import { ARMY_DISCLAIMER, LegalLinks } from "@/components/legal";
 import { LoginForm } from "./login-form";
 
 const ERRORS: Record<string, string> = {
@@ -35,11 +35,8 @@ export default async function LoginPage({
 
       <LoginForm initialError={initialError} />
 
-      <p className="mt-8 text-center text-xs text-muted">
-        <Link href="/datenschutz" className="underline underline-offset-2 hover:text-white">
-          Datenschutz
-        </Link>
-      </p>
+      <LegalLinks className="mt-8" />
+      <p className="mt-3 text-center text-[11px] leading-snug text-muted/70">{ARMY_DISCLAIMER}</p>
     </main>
   );
 }

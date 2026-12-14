@@ -1,31 +1,26 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { CompanyAddress, LegalPage, Section } from "@/components/legal";
+import { APP_DOMAIN, COMPANY } from "@/lib/company";
 
 export const metadata: Metadata = {
   title: "Datenschutz – Grenadier Trainer",
 };
 
-const CONTACT_EMAIL = "info.wendico@gmail.com";
+const CONTACT_EMAIL = COMPANY.email;
 const UPDATED = "14. Dezember 2026";
 
-// Öffentliche Seite (siehe PUBLIC_PATHS in src/proxy.ts) – wird u. a. im Google-Zustimmungsbildschirm verlinkt.
+// Öffentliche Seite – wird u. a. im Google-Zustimmungsbildschirm verlinkt.
 export default function DatenschutzPage() {
   return (
-    <main className="mx-auto max-w-2xl px-6 py-12 text-sm leading-relaxed">
-      <Link href="/login" className="text-muted hover:text-white">
-        ← Zurück
-      </Link>
-      <h1 className="mt-6 text-3xl font-semibold tracking-tight">Datenschutzerklärung</h1>
-      <p className="mt-2 text-muted">Stand: {UPDATED}</p>
+    <LegalPage title="Datenschutzerklärung" updated={UPDATED}>
 
       <Section title="1. Verantwortlich">
+        <CompanyAddress />
         <p>
-          Wendico KLG
-          <br />
           E-Mail: <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
         </p>
         <p>
-          Diese Erklärung gilt für die Web-App «Grenadier Trainer» (grenadier-trainer.ch). Wir bearbeiten
+          Diese Erklärung gilt für die Web-App «Grenadier Trainer» ({APP_DOMAIN}). Wir bearbeiten
           Personendaten nach dem Schweizer Datenschutzgesetz (DSG) und, soweit anwendbar, nach der
           EU-Datenschutz-Grundverordnung (DSGVO).
         </p>
@@ -91,6 +86,11 @@ export default function DatenschutzPage() {
             <b>Google</b> (Google LLC, USA / Google Ireland Ltd.) – nur wenn du «Weiter mit Google» wählst.
           </li>
           <li>
+            <b>Resend</b> (Resend Inc., USA; Versand über Server in Irland) – Versand der Bestätigungs-E-Mails bei
+            der Registrierung mit E-Mail. Dabei wird deine E-Mail-Adresse übermittelt; Öffnungen und Klicks werden nicht
+            erfasst.
+          </li>
+          <li>
             <b>swisstopo</b> (Bundesamt für Landestopografie, Schweiz) – Kartenkacheln für die Marsch-Karte; dabei wird
             deine IP-Adresse an swisstopo übermittelt.
           </li>
@@ -121,15 +121,6 @@ export default function DatenschutzPage() {
       <Section title="8. Änderungen">
         <p>Wir passen diese Erklärung an, wenn sich die App ändert. Es gilt die jeweils hier veröffentlichte Fassung.</p>
       </Section>
-    </main>
-  );
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="mt-8 space-y-3 [&_a]:text-lime [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      {children}
-    </section>
+    </LegalPage>
   );
 }

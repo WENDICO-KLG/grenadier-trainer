@@ -5,6 +5,7 @@ import { DiscoverableToggle } from "@/components/discoverable-toggle";
 import { ExamDateForm } from "@/components/exam-date-form";
 import { InstallAppButton } from "@/components/install-app";
 import { NameForm } from "@/components/name-form";
+import { ARMY_DISCLAIMER, LegalLinks } from "@/components/legal";
 import { SignOutButton } from "@/components/sign-out-button";
 import { Card, SectionTitle } from "@/components/ui";
 import { getAuthUser, getDiscoverable, getUserData } from "@/lib/data";
@@ -71,6 +72,9 @@ export default async function ProfilePage() {
       <form action={signOut} className="mt-8">
         <SignOutButton />
       </form>
+
+      <LegalLinks className="mt-8" />
+      <p className="mt-3 text-center text-[11px] leading-snug text-muted/70">{ARMY_DISCLAIMER}</p>
     </div>
   );
 }
