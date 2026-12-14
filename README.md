@@ -23,6 +23,7 @@ Next.js-App zur Vorbereitung auf den Sporttest der Eignungsprüfung für Grenadi
    - [`supabase/migrations/003_comments_members.sql`](supabase/migrations/003_comments_members.sql) (Kommentare, Mitgliederliste, Einladen)
    - [`supabase/migrations/004_security_hardening.sql`](supabase/migrations/004_security_hardening.sql) (Security-Advisor-Fixes, Spaltenrechte, Wertebereiche, Spam-Schutz)
    - [`supabase/migrations/005_performance.sql`](supabase/migrations/005_performance.sql) (Performance: schnellere RLS-Policies, Indizes, RPCs für weniger Abfragen – optional, die App läuft auch ohne)
+   - [`supabase/migrations/006_google_auth.sql`](supabase/migrations/006_google_auth.sql) (Vorname aus dem Google-Konto ins Profil übernehmen)
 3. `.env.local` anlegen (Werte unter *Project Settings → API*):
 
    ```

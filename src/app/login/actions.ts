@@ -47,6 +47,19 @@ export async function authenticate(_prev: AuthState, formData: FormData): Promis
   redirect("/");
 }
 
+/** Startet den Google-OAuth-Flow; Google leitet danach über Supabase auf /auth/callback zurück. */
+export async function signInWithGoogle() {
+  const supabase = await createClient();
+  const origin = (await headers()).get("origin") ?? "";
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: `${origin}/auth/callback` },
+  });
+  // redirect() wirft intern – deshalb ausserhalb von try/catch und erst nach der Prüfung
+  if (error || !data.url) redirect("/login?error=google");
+  redirect(data.url);
+}
+
 function translate(message: string): string {
   if (/invalid login credentials/i.test(message)) return "E-Mail oder Passwort ist falsch.";
   if (/email not confirmed/i.test(message)) return "Bitte bestätige zuerst deine E-Mail.";

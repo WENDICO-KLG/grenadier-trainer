@@ -1,8 +1,20 @@
 import Image from "next/image";
 import { LoginForm } from "./login-form";
 
+const ERRORS: Record<string, string> = {
+  google: "Die Anmeldung mit Google konnte nicht gestartet werden. Bitte versuche es nochmals.",
+  auth: "Die Anmeldung wurde abgebrochen oder ist fehlgeschlagen. Bitte versuche es nochmals.",
+};
+
 // Server-Komponente: Logo und Texte ohne Hydration, nur das Formular läuft im Client
-export default function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  const { error } = await searchParams;
+  const initialError = typeof error === "string" ? ERRORS[error] : undefined;
+
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-6 py-12">
       <div className="mb-10">
@@ -20,7 +32,7 @@ export default function LoginPage() {
         </p>
       </div>
 
-      <LoginForm />
+      <LoginForm initialError={initialError} />
     </main>
   );
 }
