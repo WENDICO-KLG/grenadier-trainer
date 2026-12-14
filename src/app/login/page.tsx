@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { LoginForm } from "./login-form";
 
 const ERRORS: Record<string, string> = {
@@ -33,6 +34,12 @@ export default async function LoginPage({
       </div>
 
       <LoginForm initialError={initialError} />
+
+      <p className="mt-8 text-center text-xs text-muted">
+        <Link href="/datenschutz" className="underline underline-offset-2 hover:text-white">
+          Datenschutz
+        </Link>
+      </p>
     </main>
   );
 }
